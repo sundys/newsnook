@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent, MutableRefObject, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Browser } from '@capacitor/browser'
 import { ChevronDown, ChevronUp, Copy, ExternalLink, Heart, Info, Loader2, LockKeyhole, MessageCircle, MessageSquareQuote, SquarePen, ThumbsDown, ThumbsUp, UserPlus, X } from 'lucide-react'
+import { openContentLink } from '../../browser/browserOpen'
 import type { ZhihuCommentDraftStore } from '../comments/draftStore'
 import type { ZhihuCommentsService } from '../comments/service'
 import type { ZhihuContentDetail } from '../api/decode'
@@ -95,14 +95,6 @@ function detailFromPreview(preview: ZhihuContentSummary): ZhihuContentDetail {
   }
 }
 
-async function openExternal(url: string): Promise<void> {
-  try {
-    await Browser.open({ url })
-  } catch {
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-}
-
 async function copyPlainText(value: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(value)
@@ -163,7 +155,7 @@ export function ZhihuAnswerActionBar({
     >
       <div className="relative w-full max-w-lg">
         {actionError && (
-          <div role="alert" className="absolute bottom-full left-1/2 mb-2.5 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl border border-cinnabar/35 bg-ink/98 px-3.5 py-2.5 text-[11px] text-cinnabar-soft shadow-2xl">
+          <div role="alert" className="absolute bottom-full left-1/2 mb-2.5 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl border border-cinnabar/35 bg-ink/98 px-3.5 py-2.5 text-[11px] text-cinnabar-fg shadow-2xl">
             {actionError}
           </div>
         )}
@@ -811,7 +803,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
 
     const ref = parseZhihuLink(anchor.href)
     if (ref) onNavigate(ref)
-    else void openExternal(anchor.href)
+    else openContentLink(anchor.href, { returnToReader: true })
   }
 
   if (loading && !detail) {
@@ -831,7 +823,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
   const commentCountLabel = formatZhihuCount(detail.commentCount)
 
   const actionClass = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-haze bg-ink-raised/55 px-3 text-[11px] text-paper-muted transition-colors hover:border-paper-faint/45 hover:bg-ink-raised hover:text-paper disabled:opacity-35'
-  const activeActionClass = 'border-cinnabar/45 bg-cinnabar/12 text-cinnabar-soft'
+  const activeActionClass = 'border-cinnabar/45 bg-cinnabar/12 text-cinnabar-fg'
   const answerPreviewItem = answerSwipe.direction === 'previous'
     ? resolvedAnswerNeighbors?.previousPreview
     : resolvedAnswerNeighbors?.nextPreview
@@ -988,7 +980,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
                 type="button"
                 disabled={!authenticated}
                 onClick={() => onWriteAnswer(refValue.id)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-cinnabar/55 bg-cinnabar/12 px-3.5 text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/20 disabled:opacity-35"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-cinnabar/55 bg-cinnabar/12 px-3.5 text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/20 disabled:opacity-35"
               >
                 <SquarePen size={14} strokeWidth={1.7} />
                 <span>写回答</span>
@@ -999,7 +991,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
           <ZhihuCollectionPicker refValue={refValue} service={interaction} authenticated={authenticated} />
           <button
             type="button"
-            onClick={() => void openExternal(detail.url)}
+            onClick={() => openContentLink(detail.url, { returnToReader: true })}
             aria-label="打开知乎原页"
             title="打开知乎原页"
             className={actionClass}
@@ -1014,7 +1006,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
 
       {guestLimited && (
         <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-haze/70 bg-ink-raised/45 px-3.5 py-3 text-[11.5px] leading-relaxed text-paper-muted">
-          <LockKeyhole size={15} strokeWidth={1.6} className="mt-0.5 shrink-0 text-cinnabar-soft" />
+          <LockKeyhole size={15} strokeWidth={1.6} className="mt-0.5 shrink-0 text-cinnabar-fg" />
           <span>当前显示的是信息流公开摘要；知乎要求登录后才能读取这条内容的完整正文、评论与回答导航。</span>
         </div>
       )}
@@ -1085,7 +1077,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
               type="button"
               onClick={() => setQuestionDetailExpanded((value) => !value)}
               aria-expanded={questionDetailExpanded}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-haze/70 bg-ink-raised/45 px-3.5 text-[11px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-soft"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-haze/70 bg-ink-raised/45 px-3.5 text-[11px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-fg"
             >
               {questionDetailExpanded ? <ChevronUp size={14} strokeWidth={1.7} /> : <ChevronDown size={14} strokeWidth={1.7} />}
               <span>{questionDetailExpanded ? '收起问题详情' : '展开问题详情'}</span>
@@ -1183,7 +1175,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
               onClick={() => void loadMoreAnswers()}
               className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/45 font-mono text-[10.5px] text-paper-muted transition-colors hover:bg-ink-raised disabled:opacity-40"
             >
-              {answersLoadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-soft" />}
+              {answersLoadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-fg" />}
               <span>{answersLoadingMore ? '正在加载回答…' : '加载更多回答'}</span>
             </button>
           )}
@@ -1246,7 +1238,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
                   || !canExecuteZhihuOperation(selectedSegment.liked ? 'segment.like.clear' : 'segment.like.set')
                 }
                 onClick={() => void toggleSegmentLike()}
-                className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl border text-[11px] transition-colors disabled:opacity-35 ${selectedSegment.liked ? 'border-cinnabar/45 bg-cinnabar/12 text-cinnabar-soft' : 'border-haze/70 bg-ink-raised/55 text-paper-muted hover:border-cinnabar/35 hover:text-cinnabar-soft'}`}
+                className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl border text-[11px] transition-colors disabled:opacity-35 ${selectedSegment.liked ? 'border-cinnabar/45 bg-cinnabar/12 text-cinnabar-fg' : 'border-haze/70 bg-ink-raised/55 text-paper-muted hover:border-cinnabar/35 hover:text-cinnabar-fg'}`}
                 title={!authenticated ? '登录后可点赞这段文字' : selectedSegment.liked ? '取消段落点赞' : '点赞这段文字'}
               >
                 {segmentBusy ? <Loader2 size={14} className="animate-spin" /> : <Heart size={14} fill={selectedSegment.liked ? 'currentColor' : 'none'} strokeWidth={1.7} />}
@@ -1257,7 +1249,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
                 type="button"
                 disabled={!canExecuteZhihuOperation('segment.comment.list-root')}
                 onClick={() => setSegmentCommentsOpen(true)}
-                className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-haze/70 bg-ink-raised/55 text-[11px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-soft disabled:opacity-35"
+                className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-haze/70 bg-ink-raised/55 text-[11px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-fg disabled:opacity-35"
                 title="查看段评"
               >
                 <MessageCircle size={14} strokeWidth={1.7} />
@@ -1267,7 +1259,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
               <button
                 type="button"
                 onClick={() => void copySelectedSegment()}
-                className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-haze/70 bg-ink-raised/55 text-[11px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-soft"
+                className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-haze/70 bg-ink-raised/55 text-[11px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-fg"
                 title="复制这段文字"
               >
                 <Copy size={14} strokeWidth={1.7} />
@@ -1282,7 +1274,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
         <div className="fixed inset-0 z-[74] flex min-h-0 flex-col bg-ink/98" role="dialog" aria-modal="true" aria-label="知乎段评">
           <header className="shrink-0 border-b border-haze/60 px-4 pb-3 pt-[calc(var(--sat)+0.75rem)] sm:px-6">
             <div className="flex items-center gap-3">
-              <MessageCircle size={17} className="shrink-0 text-cinnabar-soft" strokeWidth={1.7} />
+              <MessageCircle size={17} className="shrink-0 text-cinnabar-fg" strokeWidth={1.7} />
               <div className="min-w-0 flex-1">
                 <div className="font-display text-[17px] text-paper">段评</div>
                 <div className="mt-0.5 line-clamp-1 text-[10.5px] text-paper-faint">{selectedSegment.displayText}</div>

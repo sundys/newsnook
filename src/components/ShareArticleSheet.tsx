@@ -1,5 +1,6 @@
 import { Copy, Share2, X } from 'lucide-react'
 
+import { openContentLink } from '../features/browser/browserOpen'
 import { shareUrlDisplay } from '../lib/shareLink'
 import { articleRelativeTime } from '../lib/time'
 
@@ -23,7 +24,7 @@ const SHEET_SECONDARY_CLASS =
   'flex flex-1 items-center justify-center gap-1.5 rounded-full border border-haze px-4 py-2.5 font-mono text-[11.5px] text-paper-muted transition-colors hover:text-paper'
 
 const SHEET_PRIMARY_CLASS =
-  'flex flex-1 items-center justify-center gap-1.5 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-2.5 font-mono text-[11.5px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25'
+  'flex flex-1 items-center justify-center gap-1.5 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-2.5 font-mono text-[11.5px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25'
 
 /**
  * 分享预览：先在应用内按现有 paper 主题排一张卡片，确认后再调系统面板。
@@ -79,7 +80,7 @@ export function ShareArticleSheet({
             <span className="block h-px bg-cinnabar/35" aria-hidden />
             <div className="space-y-2.5 px-4 py-4">
               <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] text-paper-faint">
-                {sourceName && <span className="truncate text-cinnabar-soft">{sourceName}</span>}
+                {sourceName && <span className="truncate text-cinnabar-fg">{sourceName}</span>}
                 {sourceName && <span aria-hidden>·</span>}
                 <span className="truncate">{time}</span>
               </div>
@@ -96,7 +97,7 @@ export function ShareArticleSheet({
 
               <div className="flex items-center gap-2.5 border-t border-haze/60 pt-3">
                 <span
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-cinnabar/15 font-display text-[13px] leading-none text-cinnabar-soft"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-cinnabar/15 font-display text-[13px] leading-none text-cinnabar-fg"
                   aria-hidden
                 >
                   闻
@@ -108,8 +109,11 @@ export function ShareArticleSheet({
                     href={shareUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(event) => {
+                      if (openContentLink(shareUrl)) event.preventDefault()
+                    }}
                     title={shareUrl}
-                    className="mt-0.5 block truncate font-mono text-[10px] text-paper-faint underline-offset-2 hover:text-cinnabar-soft hover:underline"
+                    className="mt-0.5 block truncate font-mono text-[10px] text-paper-faint underline-offset-2 hover:text-cinnabar-fg hover:underline"
                   >
                     {shareUrlDisplay(shareUrl)}
                   </a>

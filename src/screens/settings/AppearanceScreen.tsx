@@ -30,11 +30,13 @@ interface Props {
   customScheme?: CustomSchemePrefs
   homeFeedLayout: HomeFeedLayout
   einkMode: boolean
+  sidebarMode: boolean
   onChange: (theme: ThemeMode) => void
   onSchemeChange: (scheme: ThemeScheme) => void
   onEditCustomScheme: () => void
   onHomeFeedLayoutChange: (layout: HomeFeedLayout) => void
   onEinkModeChange: (enabled: boolean) => void
+  onSidebarModeChange: (enabled: boolean) => void
   onBack: () => void
 }
 
@@ -87,11 +89,13 @@ export function AppearanceScreen({
   customScheme,
   homeFeedLayout,
   einkMode,
+  sidebarMode,
   onChange,
   onSchemeChange,
   onEditCustomScheme,
   onHomeFeedLayoutChange,
   onEinkModeChange,
+  onSidebarModeChange,
   onBack,
 }: Props) {
   const active = THEME_MODES.find((mode) => mode.id === theme)
@@ -105,7 +109,7 @@ export function AppearanceScreen({
       <div className="page-x pt-5">
         <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-haze bg-ink-raised shadow-[var(--shadow-lift)]">
           <div className="px-5 pt-5 pb-4">
-            <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-soft">
+            <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
               <span className="h-px w-5 bg-cinnabar" aria-hidden />
               预览
             </p>
@@ -168,7 +172,7 @@ export function AppearanceScreen({
                       <Check
                         size={15}
                         strokeWidth={2.2}
-                        className="shrink-0 text-cinnabar"
+                        className="shrink-0 text-cinnabar-fg"
                         aria-hidden
                       />
                     )}
@@ -216,7 +220,7 @@ export function AppearanceScreen({
                     <Icon
                       size={15}
                       strokeWidth={1.6}
-                      className={checked ? 'text-cinnabar-soft' : 'text-paper-muted'}
+                      className={checked ? 'text-cinnabar-fg' : 'text-paper-muted'}
                       aria-hidden
                     />
                   </span>
@@ -232,7 +236,7 @@ export function AppearanceScreen({
                     <Check
                       size={15}
                       strokeWidth={2.2}
-                      className="shrink-0 text-cinnabar"
+                      className="shrink-0 text-cinnabar-fg"
                       aria-hidden
                     />
                   )}
@@ -303,7 +307,7 @@ export function AppearanceScreen({
 
                 <span className="flex items-start gap-2.5">
                   <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border ${
-                    checked ? 'border-cinnabar/45 bg-cinnabar/12 text-cinnabar' : 'border-haze text-paper-muted'
+                    checked ? 'border-cinnabar/45 bg-cinnabar/12 text-cinnabar-fg' : 'border-haze text-paper-muted'
                   }`}>
                     <Icon size={14} strokeWidth={1.7} aria-hidden />
                   </span>
@@ -311,7 +315,7 @@ export function AppearanceScreen({
                     <span className="flex items-center gap-1.5 text-[14px] font-medium text-paper">
                       {item.label}
                       {item.id === 'cards' && (
-                        <span className="rounded-full bg-cinnabar/12 px-1.5 py-0.5 font-mono text-[8.5px] font-normal tracking-[0.08em] text-cinnabar-soft">
+                        <span className="rounded-full bg-cinnabar/12 px-1.5 py-0.5 font-mono text-[8.5px] font-normal tracking-[0.08em] text-cinnabar-fg">
                           新版
                         </span>
                       )}
@@ -320,7 +324,7 @@ export function AppearanceScreen({
                       {item.caption}
                     </span>
                   </span>
-                  {checked && <Check size={15} strokeWidth={2.2} className="mt-1 shrink-0 text-cinnabar" aria-hidden />}
+                  {checked && <Check size={15} strokeWidth={2.2} className="mt-1 shrink-0 text-cinnabar-fg" aria-hidden />}
                 </span>
               </button>
             )
@@ -329,6 +333,24 @@ export function AppearanceScreen({
         <p className="page-x mt-2 font-mono text-[9.5px] leading-relaxed text-paper-faint">
           新安装默认使用双栏卡片；从旧版本升级的用户继续保持经典列表，除非在这里手动切换。
         </p>
+      </SettingsSection>
+
+      <SettingsSection title="侧边栏">
+        <div className="page-x">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-haze bg-ink-raised p-4 shadow-[var(--shadow-lift)]">
+            <div className="min-w-0 flex-1">
+              <span className="font-display text-[15px] font-medium text-paper">侧边栏模式</span>
+              <p className="mt-1 text-[12px] leading-relaxed text-paper-muted">
+                导航收进左上角侧边栏，分类、信源与底部标签栏收起，新闻列表铺满屏幕。分类也可左右滑动切换。桌面布局不受影响。
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={sidebarMode}
+              label="侧边栏模式"
+              onChange={() => onSidebarModeChange(!sidebarMode)}
+            />
+          </div>
+        </div>
       </SettingsSection>
 
       <SettingsSection title="墨水屏">

@@ -1,5 +1,4 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
-import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
 import { ArrowLeft, BookmarkCheck, BookmarkPlus, ChevronDown, Globe, Languages, LoaderCircle, MessageSquare, MoreHorizontal, RefreshCw, ScrollText, Volume2, X } from 'lucide-react'
 
@@ -23,6 +22,7 @@ import {
   type OriginPlayerCloseHandle,
 } from '../components/OriginPlayerSurface'
 import { shouldUseOriginPlayerSurface } from '../features/mediaSniffer/originPlayerGate'
+import { openContentLink } from '../features/browser/browserOpen'
 import { loadPrestoredBody } from '../features/prestore/store'
 import { loadCachedBody, saveCachedBody } from '../lib/bodyCache'
 import { withArticlePreviewImage } from '../lib/articlePreview'
@@ -532,18 +532,18 @@ export function ReaderScreen({
 
     const onClick = (event: MouseEvent) => {
       const target = event.target
-      if (!(target instanceof Element)) return
-      const relatedLink = target.closest('a[data-reader-role="related-item"]')
-      if (relatedLink instanceof HTMLAnchorElement) {
-        const href = relatedLink.href
+      if (event.defaultPrevented || !(target instanceof Element)) return
+      const link = target.closest<HTMLAnchorElement>('a[href]')
+      if (link?.getAttribute('data-reader-role') === 'related-item') {
+        const href = link.href
         if (href && onOpenRelated) {
           event.preventDefault()
           event.stopPropagation()
           const title =
-            relatedLink.getAttribute('data-related-title') ||
-            relatedLink.textContent?.replace(/\s+/g, ' ').trim() ||
+            link.getAttribute('data-related-title') ||
+            link.textContent?.replace(/\s+/g, ' ').trim() ||
             href
-          const img = relatedLink.querySelector('img')
+          const img = link.querySelector('img')
           onOpenRelated(
             articleFromRelatedLink(
               article,
@@ -552,29 +552,34 @@ export function ReaderScreen({
               img?.currentSrc || img?.getAttribute('src') || undefined,
             ),
           )
+          return
         }
-        return
       }
-      if (einkMode) return
-      if (!(target instanceof HTMLImageElement)) return
-      if (target.classList.contains('async-img-failed')) return
-      if (target.getAttribute(DEFERRED_SRC_ATTR) && !target.getAttribute('src')) return
-      if (target.closest('[data-reader-deferred]')) return
       if (
-        target.classList.contains('reader-img-badge') ||
-        target.getAttribute('data-reader-role') === 'badge'
+        !einkMode && target instanceof HTMLImageElement &&
+        !target.classList.contains('async-img-failed') &&
+        !(target.getAttribute(DEFERRED_SRC_ATTR) && !target.getAttribute('src')) &&
+        !target.closest('[data-reader-deferred]') &&
+        !target.classList.contains('reader-img-badge') &&
+        target.getAttribute('data-reader-role') !== 'badge'
       ) {
-        return
+        const src = target.currentSrc || target.src
+        if (src) {
+          event.preventDefault()
+          setLightbox(collectImageGallery(root, { src, alt: target.alt || '' }))
+          return
+        }
       }
-      const src = target.currentSrc || target.src
-      if (!src) return
-      event.preventDefault()
-      setLightbox(collectImageGallery(root, { src, alt: target.alt || '' }))
+
+      const href = link?.getAttribute('href')?.trim()
+      if (href && !href.startsWith('#') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        if (openContentLink(href, { baseUrl: resolvedOriginUrl || article.originUrl, returnToReader: true })) event.preventDefault()
+      }
     }
 
     root.addEventListener('click', onClick)
     return () => root.removeEventListener('click', onClick)
-  }, [article, einkMode, html, loadState, onOpenRelated, showTranslation, translated])
+  }, [article, einkMode, html, loadState, onOpenRelated, resolvedOriginUrl, showTranslation, translated])
 
   useEffect(() => {
     setUnlockedMediaUrls([])
@@ -1181,9 +1186,8 @@ export function ReaderScreen({
   /** 出版社地址：只用于「浏览器核对原文」与分享 token 里的正文来源 */
   const originUrl = resolvedOriginUrl || article.originUrl
 
-  const openOriginal = async () => {
-    if (!originUrl) return
-    await Browser.open({ url: originUrl })
+  const openOriginal = () => {
+    if (originUrl) openContentLink(originUrl, { returnToReader: true })
   }
 
   /**
@@ -1401,7 +1405,7 @@ export function ReaderScreen({
   return (
     <div
       ref={shellRef}
-      className="reader-swipe-surface absolute inset-0 z-30 flex flex-col bg-ink"
+      className="editorial-reader-shell reader-swipe-surface absolute inset-0 z-30 flex flex-col bg-ink"
       style={{
         paddingTop: 'var(--sat)',
         paddingBottom: 'var(--sab)',
@@ -1430,7 +1434,7 @@ export function ReaderScreen({
       >
         <header
           data-surface="reader-chrome"
-          className={`shrink-0 pt-1 pb-1 border-b border-haze/30 bg-ink/90 backdrop-blur-md sticky top-0 z-20 ${
+          className={`editorial-reader-toolbar shrink-0 pt-1 pb-1 border-b border-haze/30 bg-ink/90 backdrop-blur-md sticky top-0 z-20 ${
             einkMode && !chromeVisible ? 'hidden' : ''
           }`}
         >
@@ -1462,17 +1466,17 @@ export function ReaderScreen({
                 }`}
               >
                 {translationState === 'loading' ? (
-                  <LoaderCircle size={14} strokeWidth={1.7} className="animate-spin text-cinnabar-soft" />
+                  <LoaderCircle size={14} strokeWidth={1.7} className="animate-spin text-cinnabar-fg" />
                 ) : (
                   <Languages
                     size={14}
                     strokeWidth={1.7}
-                    className={showTranslation ? 'text-cinnabar' : 'text-paper-muted'}
+                    className={showTranslation ? 'text-cinnabar-fg' : 'text-paper-muted'}
                   />
                 )}
                 <span
                   className={`font-mono text-[10px] tracking-[0.08em] ${
-                    showTranslation ? 'text-cinnabar-soft font-medium' : 'text-paper-muted'
+                    showTranslation ? 'text-cinnabar-fg font-medium' : 'text-paper-muted'
                   }`}
                 >
                   {translationState === 'loading'
@@ -1492,7 +1496,7 @@ export function ReaderScreen({
                     size={11}
                     strokeWidth={2}
                     className={`text-paper-faint transition-transform duration-200 ${
-                      translationMenuOpen ? 'rotate-180 text-cinnabar-soft' : ''
+                      translationMenuOpen ? 'rotate-180 text-cinnabar-fg' : ''
                     }`}
                   />
                 )}
@@ -1506,17 +1510,17 @@ export function ReaderScreen({
                   className="flex h-9 items-center gap-1 px-1 transition-colors duration-200"
                 >
                   {speedReadState === 'loading' ? (
-                    <LoaderCircle size={14} strokeWidth={1.7} className="animate-spin text-cinnabar-soft" />
+                    <LoaderCircle size={14} strokeWidth={1.7} className="animate-spin text-cinnabar-fg" />
                   ) : (
                     <ScrollText
                       size={14}
                       strokeWidth={1.7}
-                      className={speedReadOpen ? 'text-cinnabar' : 'text-paper-muted'}
+                      className={speedReadOpen ? 'text-cinnabar-fg' : 'text-paper-muted'}
                     />
                   )}
                   <span
                     className={`font-mono text-[10px] tracking-[0.08em] ${
-                      speedReadOpen || speedReadState === 'loading' ? 'text-cinnabar-soft' : 'text-paper-muted'
+                      speedReadOpen || speedReadState === 'loading' ? 'text-cinnabar-fg' : 'text-paper-muted'
                     }`}
                   >
                     {speedReadState === 'loading' ? '速读中' : '速读'}
@@ -1532,17 +1536,17 @@ export function ReaderScreen({
                 className="flex h-9 items-center gap-1 px-1 transition-colors duration-200 disabled:opacity-35"
               >
                 {readAloudCurrent && readAloudState === 'loading' ? (
-                  <LoaderCircle size={14} strokeWidth={1.7} className="animate-spin text-cinnabar-soft" />
+                  <LoaderCircle size={14} strokeWidth={1.7} className="animate-spin text-cinnabar-fg" />
                 ) : (
                   <Volume2
                     size={14}
                     strokeWidth={1.7}
-                    className={readAloudCurrent && readAloudState !== 'idle' ? 'text-cinnabar' : 'text-paper-muted'}
+                    className={readAloudCurrent && readAloudState !== 'idle' ? 'text-cinnabar-fg' : 'text-paper-muted'}
                   />
                 )}
                 <span
                   className={`hidden font-mono text-[10px] tracking-[0.08em] min-[430px]:inline ${
-                    readAloudCurrent && readAloudState !== 'idle' ? 'text-cinnabar-soft' : 'text-paper-muted'
+                    readAloudCurrent && readAloudState !== 'idle' ? 'text-cinnabar-fg' : 'text-paper-muted'
                   }`}
                 >
                   {readAloudCurrent && readAloudState === 'loading'
@@ -1562,11 +1566,11 @@ export function ReaderScreen({
                 className="flex h-9 items-center gap-1 px-1 transition-colors duration-200"
               >
                 {saved ? (
-                  <BookmarkCheck size={14} strokeWidth={1.7} className="text-cinnabar" />
+                  <BookmarkCheck size={14} strokeWidth={1.7} className="text-cinnabar-fg" />
                 ) : (
                   <BookmarkPlus size={14} strokeWidth={1.7} className="text-paper-muted" />
                 )}
-                <span className={`hidden font-mono text-[10px] tracking-[0.08em] min-[390px]:inline ${saved ? 'text-cinnabar-soft' : 'text-paper-muted'}`}>
+                <span className={`hidden font-mono text-[10px] tracking-[0.08em] min-[390px]:inline ${saved ? 'text-cinnabar-fg' : 'text-paper-muted'}`}>
                   {saved ? '已收藏' : '收藏'}
                 </span>
               </button>
@@ -1575,10 +1579,10 @@ export function ReaderScreen({
                   type="button"
                   onClick={() => setCommentsOpen(true)}
                   aria-label="查看跟贴与评论"
-                  className="flex h-9 items-center gap-1 px-1 text-paper-muted hover:text-cinnabar transition-colors duration-200"
+                  className="flex h-9 items-center gap-1 px-1 text-paper-muted hover:text-cinnabar-fg transition-colors duration-200"
                 >
-                  <MessageSquare size={14} strokeWidth={1.7} className={commentsOpen ? 'text-cinnabar' : 'text-paper-muted'} />
-                  <span className={`font-mono text-[10px] tracking-[0.08em] ${commentsOpen ? 'text-cinnabar-soft' : 'text-paper-muted'}`}>
+                  <MessageSquare size={14} strokeWidth={1.7} className={commentsOpen ? 'text-cinnabar-fg' : 'text-paper-muted'} />
+                  <span className={`font-mono text-[10px] tracking-[0.08em] ${commentsOpen ? 'text-cinnabar-fg' : 'text-paper-muted'}`}>
                     {commentCount != null && commentCount > 0 ? commentCount : '跟贴'}
                   </span>
                 </button>
@@ -1593,7 +1597,7 @@ export function ReaderScreen({
                 <MoreHorizontal
                   size={16}
                   strokeWidth={1.7}
-                  className={moreMenuOpen ? 'text-cinnabar' : 'text-paper-muted'}
+                  className={moreMenuOpen ? 'text-cinnabar-fg' : 'text-paper-muted'}
                 />
               </button>
             </div>
@@ -1624,7 +1628,7 @@ export function ReaderScreen({
             }`}
           >
           <div
-            className="mx-auto w-full max-w-3xl lg:max-w-4xl"
+            className="editorial-reader-column mx-auto w-full max-w-3xl lg:max-w-4xl"
             style={
               einkMode
                 ? {
@@ -1635,8 +1639,8 @@ export function ReaderScreen({
           >
             <div ref={contentMeasureRef}>
             {/* 标题在正文抽取期间就已就位，不随加载状态闪烁 */}
-            <div className="page-x lg:px-8 pt-4">
-              <span className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-soft">
+            <div className="editorial-reader-heading page-x lg:px-8 pt-4">
+              <span className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
                 <span className="h-px w-5 bg-cinnabar" aria-hidden />
                 {articleRelativeTime(article)}
               </span>
@@ -1662,7 +1666,7 @@ export function ReaderScreen({
                     {(resolvedOriginUrl || article.originUrl) && (
                       <button
                         type="button"
-                        onClick={() => void openOriginal()}
+                        onClick={openOriginal}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-cinnabar px-3 py-1.5 font-mono text-[11px] font-medium text-white hover:bg-cinnabar-soft active:scale-95 transition-all"
                       >
                         <Globe size={12} strokeWidth={2} />
@@ -1681,7 +1685,7 @@ export function ReaderScreen({
                 </div>
               )}
               {(showTranslation || translationState === 'loading') && (
-                <p className="mt-2 font-mono text-[9.5px] tracking-[0.1em] text-cinnabar-soft">
+                <p className="mt-2 font-mono text-[9.5px] tracking-[0.1em] text-cinnabar-fg">
                   {translationState === 'loading'
                     ? `${translationProviderLabel(translationPrefs.provider)} 正在翻译正文…`
                     : translationState === 'error'
@@ -1697,7 +1701,7 @@ export function ReaderScreen({
               {translationError && (
                 <div
                   role="alert"
-                  className="mt-3.5 flex items-start justify-between gap-3 rounded-2xl border border-cinnabar/35 bg-cinnabar/10 p-3.5 text-[12px] leading-relaxed text-cinnabar-soft shadow-sm"
+                  className="mt-3.5 flex items-start justify-between gap-3 rounded-2xl border border-cinnabar/35 bg-cinnabar/10 p-3.5 text-[12px] leading-relaxed text-cinnabar-fg shadow-sm"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="break-words font-medium">{translationError}</p>
@@ -1709,7 +1713,7 @@ export function ReaderScreen({
                           setTranslationError('')
                           void toggleTranslation()
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-cinnabar/50 bg-cinnabar/15 px-2.5 py-1 font-mono text-[11px] font-medium text-cinnabar-soft hover:bg-cinnabar/25 active:scale-95 transition-all"
+                        className="inline-flex items-center gap-1 rounded-lg border border-cinnabar/50 bg-cinnabar/15 px-2.5 py-1 font-mono text-[11px] font-medium text-cinnabar-fg hover:bg-cinnabar/25 active:scale-95 transition-all"
                       >
                         <RefreshCw size={11} strokeWidth={2} />
                         重试翻译
@@ -1734,7 +1738,7 @@ export function ReaderScreen({
                     type="button"
                     onClick={() => setTranslationError('')}
                     aria-label="关闭翻译错误提示"
-                    className="shrink-0 -mr-1 -mt-1 rounded-lg p-1 text-cinnabar-soft/70 hover:bg-cinnabar/20 hover:text-cinnabar-soft active:scale-95 transition-all"
+                    className="shrink-0 -mr-1 -mt-1 rounded-lg p-1 text-cinnabar-fg/70 hover:bg-cinnabar/20 hover:text-cinnabar-fg active:scale-95 transition-all"
                   >
                     <X size={15} strokeWidth={2} />
                   </button>
@@ -1743,7 +1747,7 @@ export function ReaderScreen({
             </div>
 
             {showStandaloneCover && coverUrl && article.contentType !== 'video' && (
-              <div className="mt-5 page-x lg:px-8">
+              <div className="editorial-reader-cover mt-5 page-x lg:px-8">
                 <InkImage
                   src={coverUrl}
                   deferLoad={!autoLoadMedia}
@@ -1764,7 +1768,7 @@ export function ReaderScreen({
                 referrer={resolvedOriginUrl || article.originUrl || feedEmbeddedPlayerUrl}
                 title={article.title}
                 poster={article.image}
-                openOriginal={() => void openOriginal()}
+                openOriginal={openOriginal}
                 closeHandleRef={originPlayerCloseRef}
                 suppressResourceFab={speedReadOpen}
                 autoUseReader
@@ -1815,7 +1819,7 @@ export function ReaderScreen({
               </div>
             )}
 
-            <div className="page-x pt-6" style={{ paddingBottom: '40px' }}>
+            <div className="editorial-reader-main page-x pt-6" style={{ paddingBottom: '40px' }}>
               {loadState === 'loading' && <ReaderSkeleton />}
 
               {loadState === 'error' && (
@@ -1830,13 +1834,13 @@ export function ReaderScreen({
                       onClick={() => setRetryToken((value) => value + 1)}
                       className="inline-flex items-center gap-2 rounded-full border border-cinnabar/50 bg-cinnabar/15 px-4 py-2.5 text-[13px] text-paper"
                     >
-                      <RefreshCw size={14} strokeWidth={1.7} className="text-cinnabar-soft" />
+                      <RefreshCw size={14} strokeWidth={1.7} className="text-cinnabar-fg" />
                       重新抽取正文
                     </button>
                     {(resolvedOriginUrl || article.originUrl) && (
                       <button
                         type="button"
-                        onClick={() => void openOriginal()}
+                        onClick={openOriginal}
                         className="inline-flex items-center gap-2 rounded-full border border-haze px-4 py-2.5 text-[13px] text-paper-muted"
                       >
                         <Globe size={14} strokeWidth={1.7} />
@@ -1919,11 +1923,11 @@ export function ReaderScreen({
                     className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-haze bg-ink-raised/80 p-4.5 transition hover:border-cinnabar/50 hover:bg-ink-raised"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-cinnabar/15 text-cinnabar group-hover:bg-cinnabar group-hover:text-white transition">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-cinnabar/15 text-cinnabar-fg group-hover:bg-cinnabar group-hover:text-white transition">
                         <MessageSquare size={20} />
                       </div>
                       <div className="min-w-0 text-left">
-                        <h3 className="text-[14px] font-semibold text-paper group-hover:text-cinnabar transition">
+                        <h3 className="text-[14px] font-semibold text-paper group-hover:text-cinnabar-fg transition">
                           网友精彩跟贴与讨论
                         </h3>
                         <p className="mt-0.5 font-mono text-[11px] text-paper-faint truncate">
@@ -1933,7 +1937,7 @@ export function ReaderScreen({
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full border border-haze bg-ink px-3 py-1.5 font-mono text-[11px] font-medium text-paper-muted group-hover:border-cinnabar/40 group-hover:text-cinnabar transition">
+                    <span className="shrink-0 rounded-full border border-haze bg-ink px-3 py-1.5 font-mono text-[11px] font-medium text-paper-muted group-hover:border-cinnabar/40 group-hover:text-cinnabar-fg transition">
                       展开讨论 →
                     </span>
                   </div>
@@ -2014,7 +2018,7 @@ export function ReaderScreen({
         onExportMarkdown={() => void handleExportMarkdown()}
         onOpenOriginal={() => {
           setMoreMenuOpen(false)
-          void openOriginal()
+          openOriginal()
         }}
         onReextract={() => {
           setMoreMenuOpen(false)
@@ -2077,7 +2081,7 @@ export function ReaderScreen({
                   forgetReadingPosition(article.id)
                   setResumedPosition(false)
                 }}
-                className="text-cinnabar-soft underline-offset-2 hover:underline"
+                className="text-cinnabar-fg underline-offset-2 hover:underline"
               >
                 回到开头
               </button>
@@ -2112,7 +2116,7 @@ export function ReaderScreen({
       )}
 
       {/* 底部右下角悬浮跟贴胶囊（随时一触即达） */}
-      {canComment && !commentsOpen && !shareSheetOpen && !einkMode && !speedReadOpen && (
+      {canComment && !commentsOpen && !shareSheetOpen && !einkMode && !speedReadOpen && !moreMenuOpen && !translationMenuOpen && !lightbox && (
         <div
           className={`fixed right-4 z-40 transition-all duration-300 pointer-events-auto safe-bottom-20 ${
             (einkMode ? chromeVisible : pillVisible)
@@ -2126,13 +2130,13 @@ export function ReaderScreen({
             aria-label="查看跟贴讨论"
             className="group flex items-center gap-2 rounded-full border border-haze bg-ink/95 px-3.5 py-2 text-paper shadow-xl shadow-black/35 backdrop-blur-md transition hover:scale-105 hover:border-cinnabar/60 active:scale-95"
           >
-            <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 text-cinnabar group-hover:bg-cinnabar group-hover:text-white transition">
+            <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 text-cinnabar-fg group-hover:bg-cinnabar group-hover:text-white transition">
               <MessageSquare size={13} strokeWidth={2} />
             </div>
             <span className="font-mono text-[12px] font-medium tracking-[0.03em] text-paper">
               {commentCount != null && commentCount > 0 ? (
                 <>
-                  <span className="text-cinnabar font-semibold">{commentCount}</span> 跟贴
+                  <span className="text-cinnabar-fg font-semibold">{commentCount}</span> 跟贴
                 </>
               ) : (
                 '看跟贴'

@@ -1,13 +1,16 @@
 import { NotificationRow } from './NotificationRow'
 import { PrivateMessagesView } from './PrivateMessagesView'
 import type { LinuxDoPrivateMessagesCache } from './privateMessagesCache'
-import { advanceLinuxDoNotificationPagination, emptyLinuxDoNotificationPagination } from '../notification/pagination'
-import { Browser } from '@capacitor/browser'
-import { Capacitor } from '@capacitor/core'
+import {
+  advanceLinuxDoNotificationPagination,
+  emptyLinuxDoNotificationPagination,
+  type LinuxDoNotificationCursor,
+} from '../notification/pagination'
 import { Bell, Loader2, RotateCw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
+import { openContentLink } from '../../browser/browserOpen'
 import { RefreshSurface } from './RefreshSurface'
 import { LinuxDoRequestError } from './VerificationAction'
 
@@ -37,14 +40,6 @@ import { ago, readableError } from './utils'
 export { SearchView } from './SearchView'
 
 export { DiscoverView } from './DiscoverView'
-
-async function openLinuxDoNotificationExternal(url: string): Promise<void> {
-  if (Capacitor.isNativePlatform()) {
-    await Browser.open({ url })
-  } else {
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-}
 
 export function NotificationsView({
   session,
@@ -107,7 +102,7 @@ export function NotificationsView({
   }, [onUnreadChange])
 
   const applyPagination = useCallback((
-    page: { scannedRows: number; nextOffset?: number; totalRows?: number },
+    page: { scannedRows: number; nextCursor?: LinuxDoNotificationCursor; totalRows?: number },
     reset = false,
   ) => {
     const next = advanceLinuxDoNotificationPagination(paginationRef.current, page, reset)
@@ -194,7 +189,7 @@ export function NotificationsView({
   }, [applyUnreadCount, loadNotifications, session.authenticated])
 
   const loadMoreNotifications = useCallback(async (searchFilter?: LinuxDoNotificationFilter) => {
-    if (paginationRef.current.nextOffset === undefined || loadingMoreRef.current || notificationLoadingRef.current) return
+    if (paginationRef.current.nextCursor === undefined || loadingMoreRef.current || notificationLoadingRef.current) return
     loadingMoreRef.current = true
     setLoadingMore(true)
     setError('')
@@ -206,9 +201,9 @@ export function NotificationsView({
       // the entire account history automatically or issue overlapping calls.
       const maxPages = searchFilter && searchFilter !== 'all' ? 3 : 1
       for (let page = 0; page < maxPages; page++) {
-        const offset = paginationRef.current.nextOffset
-        if (offset === undefined || (searchFilter && filterRef.current !== searchFilter)) break
-        const result = await notificationsApi.list(offset)
+        const cursor = paginationRef.current.nextCursor
+        if (cursor === undefined || (searchFilter && filterRef.current !== searchFilter)) break
+        const result = await notificationsApi.list({ cursor, scannedSoFar: paginationRef.current.scanned })
         if (!mountedRef.current || generation !== loadGenerationRef.current) return
         setItems((previous) => mergeLinuxDoNotifications(previous, result.items))
         applyPagination(result)
@@ -230,11 +225,11 @@ export function NotificationsView({
   // search explicitly without incurring hundreds of background API requests.
   useEffect(() => {
     if (!session.authenticated || filter === 'all' || filter === 'private' || loading || loadingMore || error) return
-    if (pagination.nextOffset === undefined || items.some((item) => linuxDoNotificationMatchesFilter(item, filter))) return
+    if (pagination.nextCursor === undefined || items.some((item) => linuxDoNotificationMatchesFilter(item, filter))) return
     if (autoScannedFilterRef.current === filter) return
     autoScannedFilterRef.current = filter
     void loadMoreNotifications(filter)
-  }, [error, filter, items, loadMoreNotifications, loading, loadingMore, pagination.nextOffset, session.authenticated])
+  }, [error, filter, items, loadMoreNotifications, loading, loadingMore, pagination.nextCursor, session.authenticated])
 
   const markOneRead = useCallback((item: LinuxDoNotification) => {
     if (item.read || pendingIdsRef.current.has(item.id)) return
@@ -313,9 +308,7 @@ export function NotificationsView({
     }
 
     if (target.kind === 'external') {
-      void openLinuxDoNotificationExternal(target.url).catch((nextError) => {
-        if (mountedRef.current) setError('无法打开通知内容：' + readableError(nextError))
-      })
+      if (!openContentLink(target.url)) setError('通知链接无效或暂不支持。')
       return
     }
 
@@ -326,7 +319,7 @@ export function NotificationsView({
   if (filter === 'private') return <PrivateMessagesView onError={onPrivateError} onVerify={onVerify} onLogin={onLogin} session={session} onOpen={onOpen} onUnreadChange={onUnreadChange} onBack={() => selectFilter('all')} cacheRef={privateMessagesCacheRef} />
   const filteredItems = items.filter((item) => linuxDoNotificationMatchesFilter(item, filter))
   const filterLabel = { all: '全部', mentions: '提及', replies: '回复', private: '私信', system: '系统' }[filter]
-  const hasOlderNotifications = pagination.nextOffset !== undefined
+  const hasOlderNotifications = pagination.nextCursor !== undefined
 
   return (
     <RefreshSurface onRefresh={() => loadNotifications(true)} className="page-x pb-4 pt-3">
@@ -350,9 +343,9 @@ export function NotificationsView({
             aria-label="刷新通知"
             disabled={loading || loadingMore}
             onClick={() => void loadNotifications(true)}
-            className="linuxdo-control grid h-10 w-10 place-items-center rounded-full border border-haze/60 bg-paper/[0.04] text-paper-muted shadow-sm transition-all hover:bg-paper/[0.08] hover:text-cinnabar active:scale-95 disabled:opacity-40"
+            className="linuxdo-control grid h-10 w-10 place-items-center rounded-full border border-haze/60 bg-paper/[0.04] text-paper-muted shadow-sm transition-all hover:bg-paper/[0.08] hover:text-cinnabar-fg active:scale-95 disabled:opacity-40"
           >
-            <RotateCw size={17} className={loading ? 'animate-spin text-cinnabar' : ''} />
+            <RotateCw size={17} className={loading ? 'animate-spin text-cinnabar-fg' : ''} />
           </button>
         </div>
 
@@ -464,7 +457,7 @@ export function NotificationsView({
             <div className="linuxdo-sheet-grabber mb-3" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="inline-flex rounded-full bg-cinnabar/10 px-2.5 py-0.5 text-[10px] font-semibold text-cinnabar-soft">
+                <div className="inline-flex rounded-full bg-cinnabar/10 px-2.5 py-0.5 text-[10px] font-semibold text-cinnabar-fg">
                   {linuxDoNotificationLabel(detailItem.notificationType)}
                 </div>
                 <h3 className="mt-2 text-[17px] font-bold tracking-[-0.02em] text-paper">{linuxDoNotificationTitle(detailItem)}</h3>
@@ -522,7 +515,7 @@ export function BookmarksView({ session, onOpenTopic }: { session: LinuxDoSessio
 
   if (!session.authenticated) return <div className="px-6 py-20 text-center text-[13px] text-paper-muted">登录后可查看书签</div>
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-paper-faint" /></div>
-  if (error) return <div className="px-6 py-20 text-center text-[12px] text-cinnabar-soft">{error}</div>
+  if (error) return <div className="px-6 py-20 text-center text-[12px] text-cinnabar-fg">{error}</div>
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto page-x pb-4 pt-4">
@@ -553,7 +546,7 @@ export function BookmarksView({ session, onOpenTopic }: { session: LinuxDoSessio
                 }
                 className="linuxdo-control min-w-0 flex-1 text-left"
               >
-                <div className="line-clamp-2 text-[14px] font-semibold leading-snug text-paper hover:text-cinnabar transition-colors">
+                <div className="line-clamp-2 text-[14px] font-semibold leading-snug text-paper hover:text-cinnabar-fg transition-colors">
                   {item.topicTitle || item.name || '已收藏帖子'}
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-paper-faint">
@@ -635,7 +628,7 @@ export function BookmarksView({ session, onOpenTopic }: { session: LinuxDoSessio
                     type="button"
                     disabled={saving}
                     onClick={() => setDeleteTargetId(item.id)}
-                    className="linuxdo-control rounded-full border border-haze px-3.5 py-2 text-[11px] text-paper-faint hover:text-cinnabar-soft disabled:opacity-40"
+                    className="linuxdo-control rounded-full border border-haze px-3.5 py-2 text-[11px] text-paper-faint hover:text-cinnabar-fg disabled:opacity-40"
                   >
                     删除
                   </button>
