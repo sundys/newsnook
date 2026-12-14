@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   Check,
-  Coffee,
   Compass,
   Copy,
   ExternalLink,
@@ -30,8 +29,6 @@ interface Props {
   onCheckUpdate?: () => void
   onOpenChangelog?: () => void
   onOpenLicenses?: () => void
-  /** 打开打赏卡片（支持渠道见 features/support/channels.ts） */
-  onOpenSupport?: () => void
   /** 重新播放功能引导（回到「速闻」页开播，不清「看过」标记） */
   onReplayTour?: () => void
   flavorSwitchSupported?: boolean
@@ -60,7 +57,6 @@ export function AboutScreen({
   onCheckUpdate,
   onOpenChangelog,
   onOpenLicenses,
-  onOpenSupport,
   onReplayTour,
   flavorSwitchSupported = false,
   currentChannelLabel,
@@ -201,30 +197,6 @@ export function AboutScreen({
                   <span className="text-[14px] font-medium text-paper">重看功能引导</span>
                   <p className="mt-0.5 truncate font-mono text-[11px] text-paper-faint">
                     回到「速闻」页，重新过一遍常用功能
-                  </p>
-                </div>
-              </button>
-            </li>
-          </ul>
-        </SettingsSection>
-      ) : null}
-
-      {onOpenSupport ? (
-        <SettingsSection title="支持">
-          <ul className="divide-y divide-haze border-y border-haze bg-ink">
-            <li className="transition-colors hover:bg-ink-raised/30 active:bg-ink-raised/50">
-              <button
-                type="button"
-                onClick={onOpenSupport}
-                className="page-x flex w-full items-center gap-3.5 py-4 text-left"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-raised/60 text-paper">
-                  <Coffee size={18} strokeWidth={1.75} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="text-[14px] font-medium text-paper">打赏</span>
-                  <p className="mt-0.5 truncate font-mono text-[11px] text-paper-faint">
-                    请我喝杯茶 · 支付宝 / 微信 / 公众号
                   </p>
                 </div>
               </button>

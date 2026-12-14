@@ -81,7 +81,6 @@ const scenePicks: string[] = []
 let cmsMode=false
 let sceneManaged = 0
 let toggleCount = 0
-let supportCount = 0
 
 function Harness() {
   const [open, stateSetOpen] = useState(true)
@@ -107,9 +106,6 @@ function Harness() {
       onToggleSourcesCollapsed={() => {
         toggleCount += 1
         setCollapsed((value) => !value)
-      }}
-      onOpenSupport={() => {
-        supportCount += 1
       }}
       categories={CATEGORIES as never}
       activeCategoryId={'tech' as never}
@@ -244,7 +240,6 @@ try {
     ),
   )
   assert.ok(!(mount.textContent ?? '').includes('信源'), '桌面侧栏不显示信源区')
-  assert.ok(!(mount.textContent ?? '').includes('打赏'), '未传 onOpenSupport 时不渲染打赏 chip')
   await act(async () =>
     sideRoot.render(
       React.createElement(DesktopSidebar, {
@@ -279,14 +274,6 @@ try {
   assert.equal(toggleCount, 2)
   assert.ok(drawerText().includes('机器之心'), '再点区头应重新展开')
 
-  // 10. 快捷打赏 chip：点按 → 关抽屉并触发 onOpenSupport（与抽屉其他动作同语义）
-  await act(async () => setOpen(true))
-  const tipChip = findButton('打赏')
-  assert.ok(tipChip, '抽屉底部工具条应提供快捷打赏入口')
-  await click(tipChip!)
-  assert.equal(supportCount, 1, '打赏 chip 应触发 onOpenSupport')
-  assert.equal(closeCount, 7, '打赏 chip 应同时关闭抽屉')
-
   // Same drawer, no nested sheet. Back pops the chooser, not the underlying navigation.
   await act(async () => setOpen(true))
   const trigger=()=>document.querySelector<HTMLButtonElement>('[data-scene-trigger]')!
@@ -295,13 +282,13 @@ try {
   assert.equal(document.querySelectorAll('[role=dialog][aria-modal=true]').length,1)
   assert.ok(document.querySelector('[data-drawer-scenes]'));assert.equal(document.querySelector('.preset-switcher-sheet'),null)
   await click(document.querySelector<HTMLButtonElement>('[data-drawer-scenes] [aria-current=true]')!)
-  assert.deepEqual(scenePicks,[]); assert.equal(closeCount,7)
+  assert.deepEqual(scenePicks,[]); assert.equal(closeCount,6)
   await click(document.querySelectorAll<HTMLButtonElement>('[data-drawer-scenes] .scene-choice')[1]!)
-  assert.deepEqual(scenePicks,['next']); assert.equal(closeCount,8)
+  assert.deepEqual(scenePicks,['next']); assert.equal(closeCount,7)
   await act(async () => setOpen(true));await click(trigger())
   await act(async()=>{assert.equal(dismissTopHardwareBackLayer(),true)})
-  assert.equal(document.querySelector('[data-drawer-scenes]'),null);assert.equal(closeCount,8)
-  await act(async()=>{assert.equal(dismissTopHardwareBackLayer(),true)});assert.equal(closeCount,9)
+  assert.equal(document.querySelector('[data-drawer-scenes]'),null);assert.equal(closeCount,7)
+  await act(async()=>{assert.equal(dismissTopHardwareBackLayer(),true)});assert.equal(closeCount,8)
   await act(async () => setOpen(true));await click(trigger())
   assert.equal(document.querySelector('.scene-tools'),null,'侧边栏模式场景层不再渲染管理与工具区块')
   assert.equal(document.querySelectorAll('.scene-fine').length,0)
